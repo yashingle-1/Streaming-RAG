@@ -7,9 +7,11 @@ import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from qdrant_client.models import PointStruct
 
 from api import llm, retriever
@@ -52,12 +54,22 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# No wildcard: /ingest is an unauthenticated-by-default write endpoint, so CORS is
+# restricted to explicitly configured origins (CORS_ORIGINS env var, comma-separated).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-API-Key"],
 )
+
+
+_INDEX_HTML = Path(__file__).resolve().parent.parent / "static" / "index.html"
+
+
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    return FileResponse(_INDEX_HTML, media_type="text/html")
 
 
 def _check_qdrant() -> str:
@@ -104,8 +116,15 @@ def stats() -> StatsResponse:
 
 
 @app.post("/ingest", response_model=IngestResponse)
-def ingest(req: IngestRequest) -> IngestResponse:
-    """Manually inject one document (bypasses Kafka — demo/testing path)."""
+def ingest(req: IngestRequest, x_api_key: str = Header(default="")) -> IngestResponse:
+    """Manually inject one document (bypasses Kafka — demo/testing path).
+
+    If INGEST_API_KEY is configured, callers must send it in the X-API-Key header.
+    Set it whenever the API is exposed beyond localhost — this endpoint writes to
+    the vector store, and unauthenticated writes allow index poisoning.
+    """
+    if settings.ingest_api_key and x_api_key != settings.ingest_api_key:
+        raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key header.")
     event = Event(
         id=f"manual-{uuid.uuid4().hex[:12]}",
         source=req.source,

@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     # Retrieval
     top_k: int = 5
 
+    # Security
+    # Comma-separated allowed CORS origins (no wildcard — /ingest is a write endpoint)
+    cors_origins: str = "http://localhost:3000,http://localhost:8000,http://127.0.0.1:3000"
+    # Optional: when set, POST /ingest requires header "X-API-Key: <this value>"
+    ingest_api_key: str = ""
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

@@ -2,7 +2,7 @@
 
 **Real-time Retrieval-Augmented Generation over a live GitHub event stream.**
 
-New documents become semantically searchable **within seconds** of arriving — no batch re-indexing, ever. Events flow through a streaming dataflow that embeds and upserts them into a vector store continuously.
+New documents become semantically searchable **within seconds** of arriving -- no batch re-indexing, ever. Events flow through a streaming dataflow that embeds and upserts them into a vector store continuously.
 
 ```
 GitHub API (poller)
